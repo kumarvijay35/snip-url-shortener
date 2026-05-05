@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SNIP — URL Shortener</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ── RESET ───────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+button, input { font-family: inherit; }
+
+/* ── TOKENS ──────────────────────────────────────── */
+:root {
+  --bg:        #05050a;
+  --surface:   #0e0e15;
+  --surface2:  #16161f;
+  --surface3:  #1e1e2a;
+  --border:    rgba(255,255,255,0.07);
+  --border-hi: rgba(255,255,255,0.15);
+  --accent:    #c9f731;
+  --accent-d:  #a8d018;
+  --cyan:      #31f7e8;
+  --text:      #ededf5;
+  --muted:     #636378;
+  --danger:    #f74a5c;
+  --radius:    12px;
+  --ff-head:   'Bebas Neue', sans-serif;
+  --ff-body:   'DM Sans', sans-serif;
+  --ff-mono:   'DM Mono', monospace;
+}
+
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--ff-body);
+  font-size: 15px;
+  line-height: 1.65;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── DECORATIVE BACKGROUND ────────────────────────── */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 70% -10%, rgba(201,247,49,.06) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 50% at -10% 80%, rgba(49,247,232,.04) 0%, transparent 55%);
+  pointer-events: none; z-index: 0;
+}
+.grid-bg {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* ── NAV ─────────────────────────────────────────── */
+nav {
+  position: sticky; top: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 40px; height: 62px;
+  background: rgba(5,5,10,.82);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+}
+.logo {
+  font-family: var(--ff-head);
+  font-size: 28px; letter-spacing: 3px;
+  color: var(--accent); text-decoration: none;
+}
+.logo span { color: var(--text); }
+.nav-right { display: flex; align-items: center; gap: 8px; }
+
+.pill-btn {
+  font-family: var(--ff-mono); font-size: 11px; font-weight: 500;
+  text-transform: uppercase; letter-spacing: .07em;
+  padding: 7px 16px; border-radius: 100px;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--muted); cursor: pointer;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.pill-btn:hover { color: var(--text); border-color: var(--border-hi); }
+.pill-btn.primary { background: var(--accent); color: #05050a; border-color: var(--accent); }
+.pill-btn.primary:hover { background: var(--accent-d); border-color: var(--accent-d); }
+
+.user-pill {
+  display: none; align-items: center; gap: 8px;
+  font-family: var(--ff-mono); font-size: 12px; color: var(--muted);
+}
+.status-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+  animation: breathe 2.5s ease-in-out infinite;
+}
+@keyframes breathe { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* ── WRAPPER ─────────────────────────────────────── */
+.wrapper { position: relative; z-index: 1; }
+
+/* ── HERO ────────────────────────────────────────── */
+.hero {
+  max-width: 860px; margin: 0 auto;
+  padding: 96px 40px 48px;
+  text-align: center;
+}
+.hero-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--ff-mono); font-size: 11px; text-transform: uppercase;
+  letter-spacing: .12em; color: var(--accent);
+  border: 1px solid rgba(201,247,49,.22);
+  padding: 5px 14px; border-radius: 100px; margin-bottom: 28px;
+  animation: riseIn .5s ease both;
+}
+.hero-eyebrow::before {
+  content: '';
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--accent); animation: breathe 2s infinite;
+}
+
+h1 {
+  font-family: var(--ff-head);
+  font-size: clamp(68px, 11vw, 120px);
+  line-height: .92; letter-spacing: 4px;
+  margin-bottom: 22px;
+  animation: riseIn .5s .08s ease both;
+}
+h1 em { font-style: normal; color: var(--accent); }
+h1 sup { font-size: .38em; vertical-align: super; color: var(--cyan); letter-spacing: 0; }
+
+.hero-desc {
+  font-size: 17px; font-weight: 300; color: var(--muted);
+  max-width: 420px; margin: 0 auto 52px;
+  animation: riseIn .5s .16s ease both;
+}
+
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── SHORTEN CARD ────────────────────────────────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 28px 28px 24px;
+  max-width: 760px; margin: 0 auto;
+  position: relative; overflow: hidden;
+  animation: riseIn .5s .22s ease both;
+}
+.card::after {
+  content: '';
+  position: absolute; top: 0; left: 10%; right: 10%; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  opacity: .45;
+}
+
+.input-group {
+  display: flex; gap: 10px; margin-bottom: 14px;
+}
+.url-field {
+  flex: 1;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 18px;
+  color: var(--text);
+  font-family: var(--ff-mono); font-size: 13px;
+  outline: none;
+  transition: border-color .18s, box-shadow .18s;
+}
+.url-field:focus {
+  border-color: rgba(201,247,49,.45);
+  box-shadow: 0 0 0 3px rgba(201,247,49,.07);
+}
+.url-field::placeholder { color: var(--muted); }
+
+.snip-btn {
+  background: var(--accent); color: #05050a;
+  border: none; border-radius: 10px;
+  padding: 0 28px;
+  font-family: var(--ff-head); font-size: 20px; letter-spacing: 1px;
+  cursor: pointer; white-space: nowrap;
+  display: flex; align-items: center; gap: 8px;
+  transition: background .15s, transform .1s, box-shadow .15s;
+  box-shadow: 0 4px 20px rgba(201,247,49,.2);
+}
+.snip-btn:hover { background: var(--accent-d); transform: translateY(-1px); box-shadow: 0 6px 24px rgba(201,247,49,.3); }
+.snip-btn:active { transform: translateY(0); }
+.snip-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.extras-row {
+  display: flex; align-items: center; gap: 10px;
+}
+.label-hint { font-family: var(--ff-mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+.code-field {
+  flex: 1;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 9px 14px;
+  color: var(--text); font-family: var(--ff-mono); font-size: 12px;
+  outline: none; transition: border-color .18s;
+}
+.code-field:focus { border-color: rgba(255,255,255,.25); }
+.code-field::placeholder { color: var(--muted); }
+
+/* ── FLASH ALERT ─────────────────────────────────── */
+.flash {
+  display: none; border-radius: 8px;
+  padding: 10px 14px; margin-bottom: 14px;
+  font-family: var(--ff-mono); font-size: 12px;
+}
+.flash.err  { background: rgba(247,74,92,.1); border: 1px solid rgba(247,74,92,.28); color: #f78a96; }
+.flash.ok   { background: rgba(49,247,232,.08); border: 1px solid rgba(49,247,232,.22); color: var(--cyan); }
+
+/* ── RESULT BOX ──────────────────────────────────── */
+.result {
+  display: none; margin-top: 18px;
+  background: rgba(49,247,232,.05);
+  border: 1px solid rgba(49,247,232,.18);
+  border-radius: 10px; padding: 16px 18px;
+  animation: riseIn .3s ease;
+}
+.result-label { font-family: var(--ff-mono); font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 7px; }
+.result-row { display: flex; align-items: center; gap: 12px; }
+.result-url { font-family: var(--ff-mono); font-size: 15px; color: var(--cyan); font-weight: 500; flex: 1; word-break: break-all; }
+.copy-btn {
+  background: rgba(49,247,232,.12);
+  border: 1px solid rgba(49,247,232,.25);
+  border-radius: 7px; padding: 7px 16px;
+  font-family: var(--ff-mono); font-size: 11px; color: var(--cyan);
+  cursor: pointer; white-space: nowrap;
+  transition: background .15s;
+}
+.copy-btn:hover { background: rgba(49,247,232,.22); }
+
+/* ── STATS ROW ───────────────────────────────────── */
+.stats-row {
+  display: flex; justify-content: center; gap: 56px;
+  max-width: 600px; margin: 0 auto;
+  padding: 52px 40px 0;
+  animation: riseIn .5s .3s ease both;
+}
+.stat { text-align: center; }
+.stat-n {
+  font-family: var(--ff-head);
+  font-size: 44px; letter-spacing: 1px;
+  color: var(--accent); line-height: 1;
+}
+.stat-l {
+  font-family: var(--ff-mono); font-size: 10px;
+  text-transform: uppercase; letter-spacing: .1em;
+  color: var(--muted); margin-top: 5px;
+}
+
+/* ── FEATURE PILLS ───────────────────────────────── */
+.features {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+  padding: 36px 40px 0; max-width: 700px; margin: 0 auto;
+  animation: riseIn .5s .36s ease both;
+}
+.feat {
+  display: flex; align-items: center; gap: 7px;
+  font-family: var(--ff-mono); font-size: 11px; color: var(--muted);
+  background: var(--surface); border: 1px solid var(--border);
+  padding: 7px 14px; border-radius: 100px;
+}
+.feat-icon { font-size: 14px; }
+
+/* ── DASHBOARD ───────────────────────────────────── */
+.dashboard {
+  display: none;
+  max-width: 860px; margin: 0 auto;
+  padding: 56px 40px 80px;
+}
+.dash-header {
+  display: flex; align-items: baseline;
+  justify-content: space-between; margin-bottom: 24px;
+}
+.dash-title { font-family: var(--ff-head); font-size: 34px; letter-spacing: 2px; }
+.dash-count {
+  font-family: var(--ff-mono); font-size: 11px; color: var(--muted);
+  background: var(--surface); border: 1px solid var(--border);
+  padding: 4px 12px; border-radius: 100px;
+}
+
+.links-grid { display: flex; flex-direction: column; gap: 10px; }
+
+.link-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px; align-items: center;
+  transition: border-color .18s, transform .18s;
+  animation: riseIn .3s ease;
+}
+.link-card:hover { border-color: var(--border-hi); transform: translateX(3px); }
+
+.lc-short { font-family: var(--ff-mono); font-size: 13px; color: var(--accent); margin-bottom: 3px; }
+.lc-orig  { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 520px; }
+.lc-meta  { display: flex; align-items: center; gap: 10px; margin-top: 7px; }
+
+.badge-clicks {
+  font-family: var(--ff-mono); font-size: 10px; color: var(--cyan);
+  background: rgba(49,247,232,.08); border: 1px solid rgba(49,247,232,.18);
+  padding: 2px 10px; border-radius: 100px;
+}
+.badge-date { font-family: var(--ff-mono); font-size: 10px; color: var(--muted); }
+
+.lc-actions { display: flex; gap: 7px; }
+.act-btn {
+  background: transparent; border: 1px solid var(--border);
+  border-radius: 7px; padding: 6px 13px;
+  font-family: var(--ff-mono); font-size: 11px; color: var(--muted);
+  cursor: pointer; transition: color .15s, border-color .15s;
+  text-decoration: none; display: inline-flex; align-items: center;
+}
+.act-btn:hover { color: var(--text); border-color: var(--border-hi); }
+
+.empty {
+  text-align: center; padding: 64px 0;
+  color: var(--muted); font-family: var(--ff-mono); font-size: 13px;
+}
+.empty-ico { font-size: 40px; margin-bottom: 14px; opacity: .25; display: block; }
+
+/* ── DIVIDER ─────────────────────────────────────── */
+.divider {
+  max-width: 860px; margin: 48px auto 0;
+  border: none; border-top: 1px solid var(--border);
+}
+
+/* ── AUTH MODAL ──────────────────────────────────── */
+.overlay {
+  display: none; position: fixed; inset: 0; z-index: 300;
+  background: rgba(5,5,10,.88);
+  backdrop-filter: blur(10px);
+  align-items: center; justify-content: center;
+}
+.overlay.open { display: flex; animation: fadein .18s ease; }
+@keyframes fadein { from{opacity:0} to{opacity:1} }
+
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 38px 36px 32px;
+  width: 420px; max-width: 95vw;
+  position: relative;
+  animation: slideUp .25s ease;
+}
+.modal::after {
+  content: '';
+  position: absolute; top: 0; left: 12%; right: 12%; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  border-radius: 20px 20px 0 0; opacity: .4;
+}
+@keyframes slideUp { from{opacity:0;transform:translateY(22px)} to{opacity:1;transform:translateY(0)} }
+
+.modal-x {
+  position: absolute; top: 14px; right: 14px;
+  background: transparent; border: 1px solid var(--border);
+  border-radius: 7px; padding: 4px 10px;
+  color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1;
+  transition: color .15s, border-color .15s;
+}
+.modal-x:hover { color: var(--text); border-color: var(--border-hi); }
+
+.modal-head { font-family: var(--ff-head); font-size: 40px; letter-spacing: 2px; line-height: .95; margin-bottom: 6px; }
+.modal-sub  { font-size: 13px; color: var(--muted); margin-bottom: 26px; }
+
+.field       { margin-bottom: 15px; }
+.field label { display: block; font-family: var(--ff-mono); font-size: 10px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 6px; }
+.field input {
+  width: 100%;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 9px; padding: 12px 14px;
+  color: var(--text); font-family: var(--ff-mono); font-size: 13px;
+  outline: none; transition: border-color .18s, box-shadow .18s;
+}
+.field input:focus { border-color: rgba(49,247,232,.4); box-shadow: 0 0 0 3px rgba(49,247,232,.07); }
+
+.modal-btn {
+  width: 100%; margin-top: 6px;
+  background: var(--accent); color: #05050a;
+  border: none; border-radius: 10px; padding: 14px;
+  font-family: var(--ff-head); font-size: 22px; letter-spacing: 1px;
+  cursor: pointer;
+  transition: background .15s;
+  box-shadow: 0 4px 20px rgba(201,247,49,.18);
+}
+.modal-btn:hover { background: var(--accent-d); }
+.modal-btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.modal-toggle { text-align: center; font-size: 13px; color: var(--muted); margin-top: 16px; }
+.modal-toggle a { color: var(--cyan); cursor: pointer; text-decoration: none; }
+.modal-toggle a:hover { text-decoration: underline; }
+
+/* ── SPINNER ─────────────────────────────────────── */
+.spin {
+  display: inline-block; width: 14px; height: 14px;
+  border: 2px solid transparent; border-top-color: currentColor;
+  border-radius: 50%; animation: rotate .65s linear infinite;
+}
+@keyframes rotate { to { transform: rotate(360deg); } }
+
+/* ── FOOTER ──────────────────────────────────────── */
+footer {
+  border-top: 1px solid var(--border);
+  padding: 22px 40px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: relative; z-index: 1;
+}
+.footer-brand { font-family: var(--ff-head); font-size: 18px; letter-spacing: 3px; color: var(--muted); }
+.footer-info  { font-family: var(--ff-mono); font-size: 11px; color: var(--muted); }
+.footer-info a { color: var(--muted); text-decoration: none; }
+.footer-info a:hover { color: var(--text); }
+
+/* ── RESPONSIVE ──────────────────────────────────── */
+@media (max-width: 640px) {
+  nav { padding: 0 18px; }
+  .hero { padding: 56px 18px 36px; }
+  .card { padding: 18px; margin: 0 18px; }
+  .input-group { flex-direction: column; }
+  .snip-btn { padding: 14px; justify-content: center; }
+  .stats-row { gap: 28px; padding: 36px 18px 0; }
+  .dashboard { padding: 40px 18px 60px; }
+  .lc-orig { max-width: 200px; }
+  footer { flex-direction: column; gap: 8px; text-align: center; }
+}
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<div class="wrapper">
+
+<!-- ── NAV ───────────────────────────── -->
+<nav>
+  <a href="/" class="logo">SNIP<span>.</span></a>
+  <div class="nav-right">
+    <div class="user-pill" id="user-pill">
+      <div class="status-dot"></div>
+      <span id="nav-username"></span>
+    </div>
+    <button class="pill-btn" id="btn-login"    onclick="openModal('login')">Log In</button>
+    <button class="pill-btn primary" id="btn-reg" onclick="openModal('register')">Sign Up Free</button>
+    <button class="pill-btn" id="btn-logout" style="display:none" onclick="doLogout()">Log Out</button>
+  </div>
+</nav>
+
+<!-- ── HERO ───────────────────────────── -->
+<section class="hero">
+  <div class="hero-eyebrow">✦ Instant URL Shortener</div>
+
+  <h1>MAKE IT<br><em>SHORT</em><sup>.</sup></h1>
+
+  <p class="hero-desc">
+    Turn any long link into a clean, shareable URL.<br>
+    Track every click. Free forever.
+  </p>
+
+  <!-- SHORTEN CARD -->
+  <div class="card">
+    <div class="flash" id="main-flash"></div>
+
+    <div class="input-group">
+      <input type="url" class="url-field" id="url-input"
+        placeholder="https://paste-your-very-long-url-here.com/and/it/goes/on/forever">
+      <button class="snip-btn" id="snip-btn" onclick="doShorten()">
+        <span id="snip-label">SNIP IT</span>
+      </button>
+    </div>
+
+    <div class="extras-row">
+      <span class="label-hint">Custom slug:</span>
+      <input type="text" class="code-field" id="custom-code"
+        placeholder="my-brand-name  (optional)">
+    </div>
+
+    <!-- RESULT -->
+    <div class="result" id="result-box">
+      <div class="result-label">✓ Your short link is ready</div>
+      <div class="result-row">
+        <span class="result-url" id="result-url"></span>
+        <button class="copy-btn" id="copy-btn" onclick="copyResult()">COPY</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── STATS ──────────────────────────── -->
+<div class="stats-row" id="stats-row">
+  <div class="stat">
+    <div class="stat-n" id="stat-links">—</div>
+    <div class="stat-l">Links Shortened</div>
+  </div>
+  <div class="stat">
+    <div class="stat-n" id="stat-clicks">—</div>
+    <div class="stat-l">Total Clicks</div>
+  </div>
+  <div class="stat">
+    <div class="stat-n">∞</div>
+    <div class="stat-l">Free Forever</div>
+  </div>
+</div>
+
+<!-- ── FEATURE PILLS ──────────────────── -->
+<div class="features">
+  <div class="feat"><span class="feat-icon">⚡</span> Instant redirect</div>
+  <div class="feat"><span class="feat-icon">🔐</span> JWT Auth</div>
+  <div class="feat"><span class="feat-icon">📊</span> Click analytics</div>
+  <div class="feat"><span class="feat-icon">✏️</span> Custom slugs</div>
+  <div class="feat"><span class="feat-icon">🚀</span> Render-ready</div>
+  <div class="feat"><span class="feat-icon">🗄️</span> PostgreSQL</div>
+</div>
+
+<hr class="divider">
+
+<!-- ── DASHBOARD ──────────────────────── -->
+<section class="dashboard" id="dashboard">
+  <div class="dash-header">
+    <h2 class="dash-title">MY LINKS</h2>
+    <span class="dash-count" id="dash-count">0 links</span>
+  </div>
+  <div class="links-grid" id="links-grid">
+    <div class="empty">
+      <span class="empty-ico">✂</span>
+      Shorten your first URL above to see it here.
+    </div>
+  </div>
+</section>
+
+<!-- ── FOOTER ─────────────────────────── -->
+<footer>
+  <div class="footer-brand">SNIP.</div>
+  <div class="footer-info">
+    Built with Django &amp; DRF &nbsp;·&nbsp;
+    <a href="/admin/">Admin</a> &nbsp;·&nbsp;
+    MIT License
+  </div>
+</footer>
+
+</div><!-- .wrapper -->
+
+<!-- ── AUTH MODAL ─────────────────────── -->
+<div class="overlay" id="overlay" onclick="overlayBg(event)">
+  <div class="modal">
+    <button class="modal-x" onclick="closeModal()">✕</button>
+
+    <!-- LOGIN -->
+    <div id="form-login">
+      <div class="modal-head">WELCOME<br>BACK.</div>
+      <div class="modal-sub">Sign in to your account</div>
+      <div class="flash" id="login-flash"></div>
+      <div class="field">
+        <label>Username</label>
+        <input type="text" id="l-user" placeholder="your_username" autocomplete="username">
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="l-pass" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <button class="modal-btn" id="login-btn" onclick="doLogin()">SIGN IN</button>
+      <div class="modal-toggle">
+        No account? <a onclick="switchForm('register')">Create one free →</a>
+      </div>
+    </div>
+
+    <!-- REGISTER -->
+    <div id="form-reg" style="display:none">
+      <div class="modal-head">JOIN<br>SNIP.</div>
+      <div class="modal-sub">Create your free account</div>
+      <div class="flash" id="reg-flash"></div>
+      <div class="field">
+        <label>Username</label>
+        <input type="text" id="r-user" placeholder="pick_a_username" autocomplete="username">
+      </div>
+      <div class="field">
+        <label>Email</label>
+        <input type="email" id="r-email" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <input type="password" id="r-pass" placeholder="min 8 characters" autocomplete="new-password">
+      </div>
+      <div class="field">
+        <label>Confirm Password</label>
+        <input type="password" id="r-pass2" placeholder="repeat password" autocomplete="new-password">
+      </div>
+      <button class="modal-btn" id="reg-btn" onclick="doRegister()">CREATE ACCOUNT</button>
+      <div class="modal-toggle">
+        Already a member? <a onclick="switchForm('login')">Sign in →</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── JAVASCRIPT ──────────────────────── -->
+<script>
+/* ── State ── */
+let token  = localStorage.getItem('snip_token')  || null;
+let myUser = localStorage.getItem('snip_user')   || null;
+
+/* ── Boot ── */
+document.addEventListener('DOMContentLoaded', () => {
+  if (token && myUser) enterLoggedIn(false);
+  loadPublicStats();
+
+  // Enter key bindings
+  id('url-input').addEventListener('keydown', e => e.key === 'Enter' && doShorten());
+  id('l-pass').addEventListener('keydown',    e => e.key === 'Enter' && doLogin());
+  id('r-pass2').addEventListener('keydown',   e => e.key === 'Enter' && doRegister());
+  document.addEventListener('keydown', e => e.key === 'Escape' && closeModal());
+});
+
+/* ── Helpers ── */
+function id(x) { return document.getElementById(x); }
+
+function flash(elId, msg, type = 'err') {
+  const el = id(elId);
+  el.textContent = msg;
+  el.className = 'flash ' + type;
+  el.style.display = msg ? 'block' : 'none';
+}
+
+function setBtn(btnId, html, disabled = false) {
+  const b = id(btnId);
+  b.innerHTML = html;
+  b.disabled  = disabled;
+}
+
+async function api(path, method = 'GET', body = null, auth = false) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (auth && token) headers['Authorization'] = 'Bearer ' + token;
+  try {
+    const res  = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  } catch (err) {
+    return { ok: false, status: 0, data: { detail: 'Network error — is the server running?' } };
+  }
+}
+
+/* ── Modal ── */
+function openModal(form) {
+  id('overlay').classList.add('open');
+  switchForm(form);
+}
+function closeModal() {
+  id('overlay').classList.remove('open');
+}
+function overlayBg(e) {
+  if (e.target === id('overlay')) closeModal();
+}
+function switchForm(f) {
+  id('form-login').style.display = f === 'login'    ? '' : 'none';
+  id('form-reg').style.display   = f === 'register' ? '' : 'none';
+  flash('login-flash', '');
+  flash('reg-flash',   '');
+}
+
+/* ── Auth ── */
+async function doLogin() {
+  const user = id('l-user').value.trim();
+  const pass = id('l-pass').value;
+  if (!user || !pass) { flash('login-flash', 'Please fill all fields'); return; }
+
+  setBtn('login-btn', '<span class="spin"></span>', true);
+  const { ok, data } = await api('/api/token/', 'POST', { username: user, password: pass });
+  setBtn('login-btn', 'SIGN IN', false);
+
+  if (ok) {
+    token  = data.access;
+    myUser = user;
+    localStorage.setItem('snip_token', token);
+    localStorage.setItem('snip_user',  myUser);
+    closeModal();
+    enterLoggedIn(true);
+  } else {
+    flash('login-flash', data.detail || 'Invalid credentials');
+  }
+}
+
+async function doRegister() {
+  const user  = id('r-user').value.trim();
+  const email = id('r-email').value.trim();
+  const pass  = id('r-pass').value;
+  const pass2 = id('r-pass2').value;
+
+  if (!user || !email || !pass || !pass2) { flash('reg-flash', 'Please fill all fields'); return; }
+  if (pass !== pass2) { flash('reg-flash', 'Passwords do not match'); return; }
+
+  setBtn('reg-btn', '<span class="spin"></span>', true);
+  const { ok, data } = await api('/api/register/', 'POST', { username: user, email, password: pass, password2: pass2 });
+  setBtn('reg-btn', 'CREATE ACCOUNT', false);
+
+  if (ok) {
+    flash('reg-flash', 'Account created! Signing you in…', 'ok');
+    setTimeout(async () => {
+      const { ok: ok2, data: d2 } = await api('/api/token/', 'POST', { username: user, password: pass });
+      if (ok2) {
+        token  = d2.access;
+        myUser = user;
+        localStorage.setItem('snip_token', token);
+        localStorage.setItem('snip_user',  myUser);
+        closeModal();
+        enterLoggedIn(true);
+      }
+    }, 900);
+  } else {
+    const msg = Object.values(data).flat().join(' ') || 'Registration failed';
+    flash('reg-flash', msg);
+  }
+}
+
+function doLogout() {
+  token = myUser = null;
+  localStorage.removeItem('snip_token');
+  localStorage.removeItem('snip_user');
+  exitLoggedIn();
+}
+
+function enterLoggedIn(reload) {
+  id('user-pill').style.display  = 'flex';
+  id('nav-username').textContent = myUser;
+  id('btn-login').style.display  = 'none';
+  id('btn-reg').style.display    = 'none';
+  id('btn-logout').style.display = '';
+  id('dashboard').style.display  = 'block';
+  if (reload) loadMyLinks();
+  else loadMyLinks();
+  loadPublicStats();
+}
+function exitLoggedIn() {
+  id('user-pill').style.display  = 'none';
+  id('btn-login').style.display  = '';
+  id('btn-reg').style.display    = '';
+  id('btn-logout').style.display = 'none';
+  id('dashboard').style.display  = 'none';
+}
+
+/* ── Shorten ── */
+async function doShorten() {
+  const url    = id('url-input').value.trim();
+  const custom = id('custom-code').value.trim();
+  if (!url) { flash('main-flash', 'Please paste a URL first'); return; }
+
+  flash('main-flash', '');
+  id('result-box').style.display = 'none';
+  setBtn('snip-btn', '<span class="spin"></span>', true);
+  id('snip-btn').querySelector('span') && (id('snip-btn').innerHTML = '<span class="spin"></span>');
+  id('snip-btn').disabled = true;
+
+  const body = { url };
+  if (custom) body.custom_code = custom;
+
+  const { ok, data } = await api('/api/shorten/', 'POST', body, !!token);
+
+  id('snip-btn').innerHTML = 'SNIP IT';
+  id('snip-btn').disabled  = false;
+
+  if (ok) {
+    const short = data.short_url || (window.location.origin + '/' + data.short_code + '/');
+    id('result-url').textContent      = short;
+    id('result-box').style.display    = 'block';
+    id('copy-btn').textContent        = 'COPY';
+    id('copy-btn').style.background   = '';
+    id('url-input').value             = '';
+    id('custom-code').value           = '';
+    if (token) loadMyLinks();
+    loadPublicStats();
+  } else {
+    const msg = data.url?.[0] || data.custom_code?.[0] || data.detail || 'Could not shorten — check the URL';
+    flash('main-flash', msg);
+  }
+}
+
+function copyResult() {
+  const url = id('result-url').textContent;
+  navigator.clipboard.writeText(url).then(() => {
+    const b = id('copy-btn');
+    b.textContent = '✓ COPIED';
+    b.style.background = 'rgba(49,247,232,.28)';
+    setTimeout(() => { b.textContent = 'COPY'; b.style.background = ''; }, 1800);
+  });
+}
+
+function copyUrl(url) {
+  navigator.clipboard.writeText(url).then(() => {});
+}
+
+/* ── My Links ── */
+async function loadMyLinks() {
+  if (!token) return;
+  const { ok, data } = await api('/api/my-links/', 'GET', null, true);
+  if (!ok) return;
+
+  const links = data.links || [];
+  id('dash-count').textContent = `${links.length} link${links.length !== 1 ? 's' : ''}`;
+
+  const grid = id('links-grid');
+  if (!links.length) {
+    grid.innerHTML = `<div class="empty"><span class="empty-ico">✂</span>Shorten your first URL above to see it here.</div>`;
+    return;
+  }
+
+  grid.innerHTML = links.map(l => {
+    const short = l.short_url || (window.location.origin + '/' + l.short_code + '/');
+    const date  = l.created_at
+      ? new Date(l.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' })
+      : '';
+    const clicks = l.total_clicks ?? 0;
+    return `
+      <div class="link-card">
+        <div>
+          <div class="lc-short">${short}</div>
+          <div class="lc-orig">${l.original_url}</div>
+          <div class="lc-meta">
+            <span class="badge-clicks">${clicks} click${clicks !== 1 ? 's' : ''}</span>
+            ${date ? `<span class="badge-date">${date}</span>` : ''}
+          </div>
+        </div>
+        <div class="lc-actions">
+          <button class="act-btn" onclick="copyUrl('${short}')">Copy</button>
+          <a class="act-btn" href="${short}" target="_blank" rel="noopener">Visit ↗</a>
+          <a class="act-btn" href="/api/stats/${l.short_code}/" target="_blank" rel="noopener">Stats</a>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+/* ── Public stats (total links + clicks) ── */
+async function loadPublicStats() {
+  if (token) {
+    const { ok, data } = await api('/api/my-links/', 'GET', null, true);
+    if (ok) {
+      const links  = data.links || [];
+      const clicks = links.reduce((s, l) => s + (l.total_clicks || 0), 0);
+      countUp('stat-links',  links.length);
+      countUp('stat-clicks', clicks);
+    }
+  } else {
+    id('stat-links').textContent  = '—';
+    id('stat-clicks').textContent = '—';
+  }
+}
+
+function countUp(elId, target) {
+  if (target === 0) { id(elId).textContent = '0'; return; }
+  let cur = 0;
+  const step = Math.ceil(target / 28);
+  const t = setInterval(() => {
+    cur = Math.min(cur + step, target);
+    id(elId).textContent = cur.toLocaleString();
+    if (cur >= target) clearInterval(t);
+  }, 28);
+}
+</script>
+</body>
+</html>
