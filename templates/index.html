@@ -518,7 +518,7 @@ footer {
   <div class="feat"><span class="feat-icon">🔐</span> JWT Auth</div>
   <div class="feat"><span class="feat-icon">📊</span> Click analytics</div>
   <div class="feat"><span class="feat-icon">✏️</span> Custom slugs</div>
-  <div class="feat"><span class="feat-icon">🚀</span> Render-ready</div>
+  <div class="feat"><span class="feat-icon">🚀</span> Deployed on Railway</div>
   <div class="feat"><span class="feat-icon">🗄️</span> PostgreSQL</div>
 </div>
 
@@ -848,8 +848,7 @@ async function loadPublicStats() {
       countUp('stat-clicks', clicks);
     }
   } else {
-    id('stat-links').textContent  = '—';
-    id('stat-clicks').textContent = '—';
+    id('stats-row').style.display = 'none';
   }
 }
 
